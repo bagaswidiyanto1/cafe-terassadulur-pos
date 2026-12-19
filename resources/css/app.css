@@ -1,0 +1,278 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==== Variabel asli dari admin.html ==== */
+:root {
+  --pg: #FAF6F0; --cd: #fff; --sk: #F3ECE2; --bd: #E6DCCD; --bs: #CDBDA7;
+  --tx: #2A1E16; --ts: #66564A; --tc: #7A6B5F; --on: #fff;
+  --pr: #AD5A18; --ph: #8F4612; --ps: #FBF3EA; --hl: #F2B134;
+  --ok: #1E7D4F; --okb: #E3F4EA; --wn: #B45309; --wnb: #FEF0D6;
+  --bad: #C73A2B; --badb: #FDE6E2; --in: #1F6FB5; --inb: #E1EEF9;
+  --fr: #8F4612;
+  --s1: 0 1px 2px rgba(58,36,18,.08);
+  --s3: 0 12px 32px rgba(58,36,18,.18);
+  --sc: rgba(26,17,10,.55);
+}
+.dark {
+  --pg: #17110C; --cd: #231A13; --sk: #120D09; --bd: #43342A; --bs: #5C493B;
+  --tx: #F6EEE4; --ts: #C9B9A8; --tc: #A8977F; --on: #1A110A;
+  --pr: #D2823D; --ph: #DFA467; --ps: #3A2616; --hl: #F2B134;
+  --ok: #4CC28A; --okb: #12301F; --wn: #F2B134; --wnb: #3A2A0C;
+  --bad: #FF8070; --badb: #3E1814; --in: #6DB3EE; --inb: #12283B;
+  --fr: #EBC79B;
+  --s1: 0 1px 2px rgba(0,0,0,.4);
+  --s3: 0 12px 32px rgba(0,0,0,.6);
+  --sc: rgba(0,0,0,.65);
+}
+
+/* ==== Petakan ke utility Tailwind ==== */
+@theme inline {
+  --color-bg: var(--pg);
+  --color-surface: var(--cd);
+  --color-surface-2: var(--sk);
+  --color-border: var(--bd);
+  --color-border-strong: var(--bs);
+  --color-text: var(--tx);
+  --color-text-2: var(--ts);
+  --color-text-3: var(--tc);
+  --color-on: var(--on);
+  --color-primary: var(--pr);
+  --color-primary-hover: var(--ph);
+  --color-primary-soft: var(--ps);
+  --color-highlight: var(--hl);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--okb);
+  --color-warn: var(--wn);
+  --color-warn-soft: var(--wnb);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--badb);
+  --color-info: var(--in);
+  --color-info-soft: var(--inb);
+  --color-sidebar: #1A110A;
+  --color-sidebar-text: #E8DFD6;
+}
+
+body {
+  margin: 0;
+  background: var(--pg);
+  color: var(--tx);
+  font: 400 16px/1.5 "Plus Jakarta Sans", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.n, .money { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 3px solid var(--fr); outline-offset: 2px; }
+
+/* ===== PRINT / PDF ===== */
+@media print {
+  /* Sembunyikan sidebar, topbar mobile, tombol, dan filter */
+  aside,
+  header,
+  nav,
+  .no-print,
+  .pb,
+  .chip,
+  select,
+  input,
+  button {
+    display: none !important;
+  }
+
+  /* Konten penuh tanpa padding & background gelap */
+  html, body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  main {
+    padding: 0 !important;
+    width: 100% !important;
+  }
+  .bg-surface, .bg-surface-2, .bg-sidebar {
+    background: #fff !important;
+    border-color: #ddd !important;
+    box-shadow: none !important;
+  }
+  .text-text, .text-text-2, .text-text-3 {
+    color: #000 !important;
+  }
+
+  /* Tabel tetap rapi saat dicetak */
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    border-bottom: 1px solid #ccc !important;
+    padding: 6px 8px !important;
+    color: #000 !important;
+  }
+  thead { background: #f3f3f3 !important; }
+
+  /* Pastikan grafik tetap terlihat */
+  svg { max-width: 100%; height: auto; }
+
+  /* Jangan memotong baris tabel di tengah halaman */
+  tr, .tk, .card { page-break-inside: avoid; }
+
+  /* Hilangkan tautan URL setelah teks */
+  a[href]:after { content: ""; }
+}
+
+
+/* ================= DataTables Theme ================= */
+.dataTables_wrapper {
+  color: var(--tx);
+  font-size: 14px;
+}
+
+/* Bar atas: show entries + search */
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter {
+  margin-bottom: 12px;
+  color: var(--ts);
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dataTables_wrapper .dataTables_filter {
+  float: right;
+}
+.dataTables_wrapper .dataTables_filter input,
+.dataTables_wrapper .dataTables_length select {
+  background: var(--sk);
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 6px 10px;
+  color: var(--tx);
+  min-height: 38px;
+  outline: none;
+}
+.dataTables_wrapper .dataTables_filter input:focus,
+.dataTables_wrapper .dataTables_length select:focus {
+  border-color: var(--pr);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr) 25%, transparent);
+}
+.dataTables_wrapper .dataTables_filter input::placeholder { color: var(--tc); }
+
+/* Clearfix */
+.dataTables_wrapper::after { content: ""; display: table; clear: both; }
+
+/* Tabel */
+table.dataTable {
+  width: 100% !important;
+  border-collapse: separate !important;
+  border-spacing: 0;
+  margin-top: 6px !important;
+  background: var(--cd);
+  color: var(--tx);
+}
+table.dataTable thead th {
+  background: var(--sk);
+  color: var(--ts);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .02em;
+  padding: 12px 14px !important;
+  border-bottom: 1px solid var(--bd) !important;
+  white-space: nowrap;
+}
+table.dataTable tbody td {
+  padding: 12px 14px !important;
+  border-bottom: 1px solid var(--bd) !important;
+  background: transparent !important;
+  vertical-align: middle;
+}
+table.dataTable tbody tr {
+  background: var(--cd);
+  transition: background .12s;
+}
+table.dataTable tbody tr:hover {
+  background: var(--ps) !important;
+}
+table.dataTable.no-footer { border-bottom: 0 !important; }
+
+/* Panah sorting */
+table.dataTable thead .sorting,
+table.dataTable thead .sorting_asc,
+table.dataTable thead .sorting_desc {
+  background-image: none !important;
+  position: relative;
+  cursor: pointer;
+  padding-right: 24px !important;
+}
+table.dataTable thead .sorting::after,
+table.dataTable thead .sorting_asc::after,
+table.dataTable thead .sorting_desc::after {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  color: var(--tc);
+  opacity: .7;
+}
+table.dataTable thead .sorting::after { content: "⇅"; }
+table.dataTable thead .sorting_asc::after { content: "▲"; color: var(--pr); }
+table.dataTable thead .sorting_desc::after { content: "▼"; color: var(--pr); }
+
+/* Info & pagination */
+.dataTables_wrapper .dataTables_info {
+  color: var(--ts);
+  font-size: 13px;
+  padding-top: 12px !important;
+}
+.dataTables_wrapper .dataTables_paginate {
+  padding-top: 10px !important;
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  align-items: center;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+  min-width: 34px;
+  height: 34px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 8px !important;
+  border: 1px solid var(--bd) !important;
+  background: var(--sk) !important;
+  color: var(--ts) !important;
+  font-weight: 600;
+  font-size: 13px;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  cursor: pointer;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+  background: var(--ps) !important;
+  color: var(--pr) !important;
+  border-color: var(--bs) !important;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+  background: var(--pr) !important;
+  color: var(--on) !important;
+  border-color: var(--pr) !important;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+/* Loading */
+.dataTables_wrapper .dataTables_processing {
+  background: var(--cd) !important;
+  color: var(--ts) !important;
+  border: 1px solid var(--bd) !important;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+  padding: 12px 20px !important;
+  font-weight: 600;
+}
+
+/* Sembunyikan artefak teks bawaan */
+.dataTables_wrapper .dataTables_length label,
+.dataTables_wrapper .dataTables_filter label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+}

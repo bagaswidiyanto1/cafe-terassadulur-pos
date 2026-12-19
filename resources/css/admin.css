@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  /* Warna tema mengikuti admin.html */
+  --color-bg: #FAF6F0;
+  --color-surface: #ffffff;
+  --color-surface-2: #F3ECE2;
+  --color-border: #E6DCCD;
+  --color-border-strong: #CDBDA7;
+  --color-text: #2A1E16;
+  --color-text-2: #66564A;
+  --color-text-3: #7A6B5F;
+  --color-primary: #AD5A18;
+  --color-primary-hover: #8F4612;
+  --color-primary-soft: #FBF3EA;
+  --color-highlight: #F2B134;
+  --color-ok: #1E7D4F;
+  --color-ok-soft: #E3F4EA;
+  --color-warn: #B45309;
+  --color-warn-soft: #FEF0D6;
+  --color-bad: #C73A2B;
+  --color-bad-soft: #FDE6E2;
+  --color-info: #1F6FB5;
+  --color-info-soft: #E1EEF9;
+  --color-sidebar: #1A110A;
+  --color-sidebar-text: #E8DFD6;
+}
+
+/* Dark mode manual via class .dark di <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+html.dark {
+  --color-bg: #17110C;
+  --color-surface: #231A13;
+  --color-surface-2: #120D09;
+  --color-border: #43342A;
+  --color-border-strong: #5C493B;
+  --color-text: #F6EEE4;
+  --color-text-2: #C9B9A8;
+  --color-text-3: #A8977F;
+  --color-primary: #D2823D;
+  --color-primary-hover: #DFA467;
+  --color-primary-soft: #3A2616;
+  --color-highlight: #F2B134;
+  --color-ok: #4CC28A;
+  --color-ok-soft: #12301F;
+  --color-warn: #F2B134;
+  --color-warn-soft: #3A2A0C;
+  --color-bad: #FF8070;
+  --color-bad-soft: #3E1814;
+  --color-info: #6DB3EE;
+  --color-info-soft: #12283B;
+}
+
+body { background: var(--color-bg); color: var(--color-text); font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif; }
+.n, .money { font-variant-numeric: tabular-nums; }
