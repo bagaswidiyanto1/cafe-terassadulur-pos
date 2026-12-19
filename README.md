@@ -192,29 +192,6 @@ Login admin di: `http://localhost:8000/admin/login`
 
 ---
 
-## 📶 Mengakses dari HP/Tablet (Jaringan Lokal)
-
-1. Pastikan laptop & HP/tablet terhubung ke **Wi-Fi yang sama**.
-2. Cari IP LAN laptop:
-    ```bash
-    # Windows
-    ipconfig
-    # macOS/Linux
-    ifconfig | grep inet
-    ```
-3. Jalankan server dengan binding semua interface:
-    ```bash
-    php artisan serve --host=0.0.0.0 --port=8000
-    ```
-4. Izinkan port `8000` di firewall Windows (Inbound Rule TCP 8000, Allow).
-5. Buka dari HP/tablet:
-    - **Kasir**: `http://192.168.1.7:8000/kasir`
-    - **Admin**: `http://192.168.1.7:8000/admin/login`
-
-> Tips: atur DHCP reservation di router agar IP laptop tidak berubah, dan matikan sleep laptop saat charger tersambung.
-
----
-
 ## 🧪 Alur Pengujian Singkat
 
 1. **Kasir** → tambah menu → isi nama/meja → **Simpan (Bayar Nanti)** → masukkan PIN (`2468`) → pindah ke **Belum Bayar**.
