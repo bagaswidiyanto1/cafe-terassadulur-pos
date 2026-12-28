@@ -8,6 +8,8 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -19,9 +21,16 @@ class DashboardController extends Controller
         $from   = $request->get('from');
         $to     = $request->get('to');
 
-        $data = $this->buildData($period, $from, $to);
-
-        return view('admin.dashboard', $data);
+        // Halaman dibuka dulu tanpa hitungan berat.
+        // Semua angka dan grafik diisi lewat dashboard/data (AJAX) sambil menampilkan skeleton.
+        return view('admin.dashboard', [
+            'period'      => $period,
+            'periodText'  => $this->report->periodText($period, $from, $to),
+            'from'        => $from,
+            'to'          => $to,
+            'kpi'         => ['omzet' => 0, 'transactions' => 0, 'items_sold' => 0, 'avg_per_tx' => 0, 'unpaid' => 0, 'void' => 0],
+            'unpaidTotal' => 0,
+        ]);
     }
 
     /** Endpoint AJAX agar filter periode tidak reload halaman. */
@@ -29,11 +38,57 @@ class DashboardController extends Controller
     {
         return response()->json([
             'ok' => true,
-            'data' => $this->buildData($request->get('period', '7'), $request->get('from'), $request->get('to')),
+            'data' => $this->buildData(
+                $request->get('period', '7'),
+                $request->get('from'),
+                $request->get('to'),
+                $request->boolean('fresh') // tombol "Muat ulang" melewati cache
+            ),
         ]);
     }
 
-    private function buildData(string $period, ?string $from, ?string $to): array
+    /**
+     * Menu terlaris saja (satu query ringan).
+     * Dipanggil saat Top 5/10, tombol Jumlah/Omzet, atau periode sendiri diubah,
+     * supaya seluruh dashboard tidak dihitung ulang.
+     */
+    public function top(Request $request)
+    {
+        [$start, $end] = $this->report->range(
+            $request->get('period', '7'),
+            $request->get('from'),
+            $request->get('to')
+        );
+
+        $limit  = (int) $request->get('limit') === 10 ? 10 : 5;
+        $metric = $request->get('metric') === 'v' ? 'v' : 'q';
+
+        $rows = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.payment_status', 'paid')
+            ->whereBetween('orders.business_date', [$start->toDateString(), $end->toDateString()])
+            ->groupBy('order_items.name')
+            ->selectRaw('order_items.name AS name, SUM(order_items.qty) AS q, SUM(order_items.line_total) AS v')
+            ->orderByDesc($metric)
+            ->limit($limit)
+            ->get()
+            ->map(fn($r) => ['name' => $r->name, 'q' => (int) $r->q, 'v' => (int) $r->v]);
+
+        return response()->json(['ok' => true, 'data' => $rows]);
+    }
+
+    /** Hasil dashboard disimpan 30 detik supaya klik berulang tidak menghitung ulang. */
+    private function buildData(string $period, ?string $from, ?string $to, bool $fresh = false): array
+    {
+        $key = 'dash:' . md5($period . '|' . $from . '|' . $to);
+        if ($fresh) {
+            Cache::forget($key);
+        }
+
+        return Cache::remember($key, 30, fn() => $this->compute($period, $from, $to));
+    }
+
+    private function compute(string $period, ?string $from, ?string $to): array
     {
         [$start, $end] = $this->report->range($period, $from, $to);
         $len = $start->diffInSeconds($end);
@@ -47,7 +102,8 @@ class DashboardController extends Controller
         // menu terlaris (default ikut periode atas)
         $topItems = collect($current['items'])
             ->map(fn($v, $k) => ['name' => $k, 'q' => $v['q'], 'v' => $v['v']])
-            ->sortByDesc('q')->take(5)->values();
+            ->sortByDesc('q')->take(5)->values()
+            ->all(); // wajib array: objek Collection rusak saat dibaca dari cache
 
         // metode bayar untuk donut
         $methods = [
@@ -56,11 +112,15 @@ class DashboardController extends Controller
             ['label' => 'VA BCA', 'value' => $current['methods']['va'],    'color' => '#1F6FB5'],
         ];
 
+        // Nama kategori dan crew diambil sekali, bukan satu query per baris
+        $catNames = Category::withTrashed()->pluck('name', 'id');
+        $crewMap  = User::withTrashed()->get(['id', 'name', 'color'])->keyBy('id');
+
         // kategori terlaris
         $catList = [];
         foreach ($current['categories'] as $cid => $v) {
             $catList[] = [
-                'label' => optional(Category::find($cid))->name ?? 'Lainnya',
+                'label' => $catNames[$cid] ?? 'Lainnya',
                 'value' => $v['v'],
                 'color' => ['#D2823D', '#1E7D4F', '#1F6FB5', '#F2B134', '#C73A2B'][$cid % 5],
             ];
@@ -70,7 +130,7 @@ class DashboardController extends Controller
         // crew
         $crews = [];
         foreach ($current['crews'] as $uid => $v) {
-            $u = User::find($uid);
+            $u = $crewMap[$uid] ?? null;
             if (!$u) continue;
             $crews[] = [
                 'id' => $u->id,

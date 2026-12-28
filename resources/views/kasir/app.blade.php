@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id" data-theme="dark" x-data="kasirApp()" x-init="init()">
+<html lang="id" data-theme="dark" x-data="kasirApp()" x-init="init()" @keydown.window="pinKey($event)">
 
 <head>
     <meta charset="utf-8">
@@ -97,7 +97,19 @@
                     </div>
                     <h4 style="margin:6px 0"><span x-text="o.who"></span> <span class="sm"
                             x-text="'· ' + o.type"></span></h4>
-                    <div class="sm" x-text="o.items.map(i=>i.q+'× '+i.n).join(', ')"></div>
+                    <div class="k-list">
+                        <template x-for="(i, idx) in o.items" :key="idx">
+                            <div>
+                                <div class="k-name"><span x-text="i.q"></span>× <span x-text="i.n"></span></div>
+                                <div class="k-mods" x-show="i.mods?.length">
+                                    <template x-for="(m, k) in (i.mods || [])" :key="k">
+                                        <span class="k-mod" x-text="m.n"></span>
+                                    </template>
+                                </div>
+                                <div class="k-note" x-show="i.note" x-text="'Catatan: ' + i.note"></div>
+                            </div>
+                        </template>
+                    </div>
                     <div class="row" style="margin:10px 0">
                         <span class="pill" :class="minutesAgo(o.t) > 60 ? 'bd' : minutesAgo(o.t) > 30 ? 'wn' : 'in'"
                             x-text="'⏱ ' + ago(o.t)"></span>
@@ -137,15 +149,33 @@
                                     <span x-text="o.who || '-'"></span> · <span x-text="o.type"></span>
                                 </div>
 
-                                <div class="items">
+                                <div class="items k-list">
                                     <template x-for="(i, idx) in o.items" :key="idx">
                                         <div>
-                                            <div><span x-text="i.q"></span>× <span x-text="i.n"></span></div>
-                                            <div class="mod" x-show="i.mods?.length"
-                                                x-text="i.mods?.map(m=>m.n).join(', ')"></div>
-                                            <div class="mod" x-show="i.note"><i x-text="i.note"></i></div>
+                                            <div class="k-head">
+                                                <div class="k-name"><span x-text="i.q"></span>× <span
+                                                        x-text="i.n"></span></div>
+                                                <span class="k-price money" x-text="rp(i.p)"></span>
+                                            </div>
+                                            <template x-for="(m, k) in (i.mods || [])" :key="k">
+                                                <div class="k-head k-addon">
+                                                    <span class="k-mod" x-text="m.n"></span>
+                                                    <span class="k-price" x-show="m.p > 0"
+                                                        x-text="'+ ' + rp(m.p)"></span>
+                                                </div>
+                                            </template>
+                                            <div class="k-note" x-show="i.note" x-text="'Catatan: ' + i.note"></div>
                                         </div>
                                     </template>
+                                </div>
+
+                                <div class="k-head k-sub" x-show="o.tax > 0">
+                                    <span>Pajak</span>
+                                    <span class="money" x-text="rp(o.tax)"></span>
+                                </div>
+                                <div class="k-head k-total">
+                                    <span>Total</span>
+                                    <span class="money" x-text="rp(o.total)"></span>
                                 </div>
 
                                 <div class="b lg" style="margin-top:12px;display:grid;place-items:center"
@@ -164,40 +194,45 @@
 
     {{-- ========== MODAL MODIFIER ========== --}}
     <div class="sc" x-show="modal==='mod'" x-cloak>
-        <div class="md" x-show="sh">
-            <div class="row">
-                <h3 class="sp" style="margin:0" x-text="sh?.m.name"></h3>
-                <button class="b g" @click="modal=null;sh=null">✕</button>
-            </div>
-            <template x-for="g in sh?.gs" :key="g.id">
-                <div>
-                    <h4 style="margin:16px 0 0">
-                        <span x-text="g.name"></span>
-                        <span class="pill" :class="g.req ? 'wn' : 'in'" x-text="g.req?'Wajib':'Opsional'"></span>
-                    </h4>
-                    <template x-for="(o, i) in g.opts" :key="i">
-                        <div class="opt" :class="sh.sel[g.id].includes(i) ? 'on' : ''" @click="pickMod(g.id, i)">
-                            <span style="font-size:22px"
-                                x-text="g.type==='single' ? (sh.sel[g.id].includes(i)?'◉':'○') : (sh.sel[g.id].includes(i)?'☑':'☐')"></span>
-                            <span class="sp" x-text="o.n"></span>
-                            <span class="money sm" x-text="o.p ? '+'+rp(o.p) : ''"></span>
-                        </div>
-                    </template>
+        <template x-if="sh">
+            <div class="md">
+                <div class="row">
+                    <h3 class="sp" style="margin:0" x-text="sh?.m.name"></h3>
+                    <button class="b g" @click="modal=null;sh=null">✕</button>
                 </div>
-            </template>
-            <input class="fld" style="margin-top:16px" placeholder="Catatan item (opsional)" x-model="sh.note">
-            <div class="row" style="margin-top:16px">
-                <div class="st">
-                    <button @click="sh.q = Math.max(1, sh.q-1)">−</button>
-                    <span class="n" x-text="sh?.q"></span>
-                    <button @click="sh.q++">+</button>
+                <template x-for="g in sh?.gs" :key="g.id">
+                    <div>
+                        <h4 style="margin:16px 0 0">
+                            <span x-text="g.name"></span>
+                            <span class="pill" :class="g.req ? 'wn' : 'in'"
+                                x-text="g.req?'Wajib':'Opsional'"></span>
+                        </h4>
+                        <template x-for="(o, i) in g.opts" :key="i">
+                            <div class="opt" :class="sh.sel[g.id].includes(i) ? 'on' : ''"
+                                @click="pickMod(g.id, i)">
+                                <span style="font-size:22px"
+                                    x-text="g.type==='single' ? (sh.sel[g.id].includes(i)?'◉':'○') : (sh.sel[g.id].includes(i)?'☑':'☐')"></span>
+                                <span class="sp" x-text="o.n"></span>
+                                <span class="money sm" x-text="o.p ? '+'+rp(o.p) : ''"></span>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+                <input class="fld" style="margin-top:16px" placeholder="Catatan item (opsional)"
+                    x-model="sh.note">
+                <div class="row" style="margin-top:16px">
+                    <div class="st">
+                        <button @click="sh.q = Math.max(1, sh.q-1)">−</button>
+                        <span class="n" x-text="sh?.q"></span>
+                        <button @click="sh.q++">+</button>
+                    </div>
+                    <button class="b p lg sp" :disabled="!modValid()" @click="addFromModal()">
+                        Tambah ke pesanan · <span x-text="rp((sh.m.price + modExtra()) * sh.q)"></span>
+                    </button>
                 </div>
-                <button class="b p lg sp" :disabled="!modValid()" @click="addFromModal()">
-                    Tambah ke pesanan · <span x-text="rp((sh.m.price + modExtra()) * sh.q)"></span>
-                </button>
+                <div class="sm" x-show="!modValid()">Pilih opsi wajib dulu.</div>
             </div>
-            <div class="sm" x-show="!modValid()">Pilih opsi wajib dulu.</div>
-        </div>
+        </template>
     </div>
 
     {{-- ========== MODAL PIN ========== --}}

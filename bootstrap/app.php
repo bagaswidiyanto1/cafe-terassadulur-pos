@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', \App\Http\Middleware\ShareAdminData::class);
         $middleware->alias([
             'admin.only' => \App\Http\Middleware\AdminOnly::class,
+            'kasir.device' => \App\Http\Middleware\KasirDevice::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

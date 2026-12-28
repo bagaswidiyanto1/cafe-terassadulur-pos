@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderCounter;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
+use App\Models\OutletSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -74,7 +75,18 @@ class OrderService
      */
     public function createOrder(array $payload): Order
     {
-        $businessDate = now()->toDateString();
+        $closeHour    = (int) (OutletSetting::where('outlet_id', $payload['outlet_id'])->value('close_hour') ?? 4);
+        $businessDate = now()->subHours($closeHour)->toDateString();
+
+        // Samakan format topping: 'mods' (n/p) dari kasir.js maupun 'modifiers' (name/price)
+        $payload['items'] = array_map(function ($item) {
+            $mods = ($item['modifiers'] ?? null) ?: ($item['mods'] ?? []);
+            $item['modifiers'] = array_map(fn($m) => [
+                'name'  => $m['name'] ?? $m['n'],
+                'price' => (int) ($m['price'] ?? $m['p'] ?? 0),
+            ], $mods);
+            return $item;
+        }, $payload['items']);
 
         return DB::transaction(function () use ($payload, $businessDate) {
             $number = $this->nextNumber($payload['outlet_id'], $businessDate);

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AdminLoginController;
+use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\Kasir\CatalogController;
 use App\Http\Controllers\Kasir\OrderController as KasirOrderController;
 use App\Http\Controllers\Kasir\PaymentController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Kasir\BarController;
 use App\Http\Controllers\Kasir\PinController;
 
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\BillController;
@@ -17,16 +19,17 @@ use App\Http\Controllers\Admin\ModifierController;
 use App\Http\Controllers\Admin\CrewController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\LogController;
-
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 // ==== Root ====
-Route::get('/', fn() => redirect('/kasir'));
+Route::redirect('/', '/kasir');
+
 
 // ==== Kasir ====
-Route::get('/kasir', fn() => view('kasir.app'))->name('kasir');
+Route::view('/kasir', 'kasir.app')->name('kasir')->middleware('kasir.device');
 
-Route::prefix('kasir/api')->middleware(['web'])->group(function () {
+Route::prefix('kasir/api')->middleware(['web', 'kasir.device'])->group(function () {
     Route::get('/catalog', [CatalogController::class, 'index']);
     Route::get('/unpaid',  [KasirOrderController::class, 'unpaid']);
     Route::get('/bar',     [BarController::class, 'index']);
@@ -45,11 +48,20 @@ Route::get('/admin/login',  [AdminLoginController::class, 'show'])->name('admin.
 Route::post('/admin/login', [AdminLoginController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/admin/logout', [AdminLoginController::class, 'logout'])->middleware('auth')->name('admin.logout');
 
+Route::get('/admin/2fa', [TwoFactorController::class, 'show']);
+Route::post('/admin/2fa', [TwoFactorController::class, 'verify'])->middleware('throttle:10,1');
+
 // ==== Panel Admin ====
 Route::prefix('admin')->middleware(['admin.only'])->name('admin.')->group(function () {
-    Route::get('/', fn() => redirect()->route('admin.dashboard'));
+    Route::get('/devices', [DeviceController::class, 'index'])->name('devices.index');
+    Route::post('/devices', [DeviceController::class, 'store'])->name('devices.store');
+    Route::post('/devices/{device}/unlock', [DeviceController::class, 'unlock'])->name('devices.unlock');
+    Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('devices.revoke');
+
+    Route::redirect('/', '/admin/dashboard');
     Route::get('/dashboard',      [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/data', [DashboardController::class, 'data'])->name('dashboard.data');
+    Route::get('/dashboard/top', [DashboardController::class, 'top'])->name('dashboard.top');
 
     Route::get('/reports',      [ReportController::class, 'index'])->name('reports');
     Route::get('/reports/data', [ReportController::class, 'data'])->name('reports.data');

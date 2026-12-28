@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Pin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -54,7 +55,8 @@ class CrewController extends Controller
             'role' => $data['role'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
-            'pin_hash' => Hash::make($data['pin']),
+            'pin_hash'   => Hash::make($data['pin']),
+            'pin_lookup' => Pin::lookup($data['pin']),
             'color' => $data['color'],
             'is_active' => $request->boolean('is_active'),
         ]);
@@ -97,7 +99,11 @@ class CrewController extends Controller
             'is_active' => $request->boolean('is_active'),
         ];
         if (! empty($data['password'])) $payload['password'] = Hash::make($data['password']);
-        if (! empty($data['pin'])) $payload['pin_hash'] = Hash::make($data['pin']);
+
+        if (! empty($data['pin'])) {
+            $payload['pin_hash']   = Hash::make($data['pin']);
+            $payload['pin_lookup'] = Pin::lookup($data['pin']);
+        }
 
         $user->update($payload);
 
@@ -133,6 +139,13 @@ class CrewController extends Controller
     {
         $user = User::onlyTrashed()->findOrFail($id);
         $user->restore();
+        $dipakai = $user->pin_lookup && User::where('is_active', true)
+            ->where('id', '!=', $user->id)->where('pin_lookup', $user->pin_lookup)->exists();
+        if ($dipakai) {
+            $user->forceFill(['pin_hash' => null, 'pin_lookup' => null])->save();
+            return redirect()->route('admin.users.index', ['archived' => 1])
+                ->with('ok', 'Crew dipulihkan. PIN lamanya sudah dipakai orang lain, atur PIN baru.');
+        }
         logActivity('Pulihkan Crew', $user->name);
         return redirect()->route('admin.users.index', ['archived' => 1])->with('ok', 'Crew dipulihkan.');
     }
@@ -185,13 +198,27 @@ class CrewController extends Controller
             }
 
             // Cek bentrok PIN dengan crew lain (aktif)
-            $others = User::where('is_active', true)->when($ignore, fn($q) => $q->where('id', '!=', $ignore->id))->get();
-            foreach ($others as $u) {
-                if ($u->pin_hash && Hash::check($data['pin'], $u->pin_hash)) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'pin' => 'PIN ini sudah dipakai crew lain.',
-                    ]);
+            $bentrok = User::where('is_active', true)
+                ->when($ignore, fn($q) => $q->where('id', '!=', $ignore->id))
+                ->where('pin_lookup', Pin::lookup($data['pin']))
+                ->exists();
+
+            // Sementara: crew lama yang belum punya pin_lookup dicek dengan cara lama
+            if (! $bentrok) {
+                $legacy = User::where('is_active', true)->whereNull('pin_lookup')->whereNotNull('pin_hash')
+                    ->when($ignore, fn($q) => $q->where('id', '!=', $ignore->id))->get();
+                foreach ($legacy as $u) {
+                    if (Hash::check($data['pin'], $u->pin_hash)) {
+                        $bentrok = true;
+                        break;
+                    }
                 }
+            }
+
+            if ($bentrok) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'pin' => 'PIN ini sudah dipakai crew lain.',
+                ]);
             }
         } else {
             unset($data['pin']);

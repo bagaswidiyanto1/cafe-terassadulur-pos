@@ -38,7 +38,9 @@ export function kasirApp() {
         async init() {
             await this.loadCatalog();
             await this.refreshSide();
-            setInterval(() => this.refreshSide(), 15000); // refresh tiap 15 detik
+            setInterval(() => {
+                if (!document.hidden && !this.modal) this.refreshSide();
+            }, 15000);
         },
 
         async api(url, method = "GET", body = null) {
@@ -65,13 +67,18 @@ export function kasirApp() {
         },
 
         async refreshSide() {
-            // Ambil keduanya sekaligus, jangan hanya tergantung tab aktif
-            const [u, b] = await Promise.all([
-                this.api("/kasir/api/unpaid").catch(() => null),
-                this.api("/kasir/api/bar").catch(() => null),
-            ]);
-            if (u) this.unpaid = u.data;
-            if (b) this.bar = b.data;
+            if (this.refreshing) return;
+            this.refreshing = true;
+            try {
+                const [u, b] = await Promise.all([
+                    this.api("/kasir/api/unpaid").catch(() => null),
+                    this.api("/kasir/api/bar").catch(() => null),
+                ]);
+                if (u) this.unpaid = u.data;
+                if (b) this.bar = b.data;
+            } finally {
+                this.refreshing = false;
+            }
         },
 
         // ===== util =====
@@ -174,7 +181,11 @@ export function kasirApp() {
             const mods = [];
             gs.forEach((g) =>
                 sel[g.id].forEach((i) =>
-                    mods.push({ n: g.opts[i].n, p: g.opts[i].p || 0 }),
+                    mods.push({
+                        id: g.opts[i].id,
+                        n: g.opts[i].n,
+                        p: g.opts[i].p || 0,
+                    }),
                 ),
             );
             this.putItem(m, mods, note, q);
@@ -233,10 +244,32 @@ export function kasirApp() {
             this.modal = "pin";
         },
         pinPad(d) {
-            if (Date.now() < this.pin.lockUntil || this.pin.buf.length >= 4)
+            if (
+                this.pin.busy ||
+                Date.now() < this.pin.lockUntil ||
+                this.pin.buf.length >= 4
+            )
                 return;
             this.pin.buf += d;
             if (this.pin.buf.length === 4) this.verifyPin();
+        },
+        pinKey(e) {
+            if (this.modal !== "pin" || e.ctrlKey || e.metaKey || e.altKey)
+                return;
+
+            const isDigit = /^[0-9]$/.test(e.key);
+            if (!isDigit && !["Backspace", "Escape", "Enter"].includes(e.key))
+                return;
+            e.preventDefault(); // cegah tombol yang masih fokus ikut terpencet
+            if (e.repeat) return;
+
+            if (e.key === "Escape") return this.pinCancel();
+            if (this.pin.ok) {
+                if (e.key === "Enter") this.pinConfirm();
+                return;
+            }
+            if (isDigit) this.pinPad(e.key);
+            else if (e.key === "Backspace") this.pinBack();
         },
         pinBack() {
             this.pin.buf = this.pin.buf.slice(0, -1);
@@ -250,6 +283,7 @@ export function kasirApp() {
                     this.pin.needRoles &&
                     !this.pin.needRoles.includes(r.data.role)
                 ) {
+                    this.toast("PIN ini tidak punya izin.");
                     throw {
                         response: {
                             data: { message: "PIN ini tidak punya izin." },
@@ -259,13 +293,8 @@ export function kasirApp() {
                 this.pin.ok = r.data;
                 this.lastPin = this.pin.buf;
             } catch (e) {
+                // Batas 3x salah diatur server, pesannya sudah ditampilkan api()
                 this.pin.buf = "";
-                this.pin.fail++;
-                if (this.pin.fail >= 5) {
-                    this.pin.lockUntil = Date.now() + 60000;
-                    this.pin.fail = 0;
-                    this.toast("Terlalu banyak salah. Tunggu 60 detik.");
-                }
             }
         },
 
@@ -313,8 +342,7 @@ export function kasirApp() {
                         who,
                         pin: this.lastPin,
                         items: this.cart.map((i) => ({
-                            name: i.n,
-                            price: i.p,
+                            menu_id: i.mid,
                             qty: i.q,
                             note: i.note || "",
                             mods: i.mods || [],
@@ -345,6 +373,8 @@ export function kasirApp() {
                                     items: this.cart.map((i) => ({
                                         q: i.q,
                                         n: i.n,
+                                        mods: i.mods || [],
+                                        note: i.note || "",
                                     })),
                                 },
                             ];
@@ -356,6 +386,12 @@ export function kasirApp() {
                             this.tab = "unpaid";
                             await this.refreshSide();
                         } else {
+                            if (Number(r.data.total) !== this.total) {
+                                this.toast(
+                                    `Harga sudah berubah. Total terbaru ${this.rp(r.data.total)}.`,
+                                );
+                                this.loadCatalog();
+                            }
                             this.pay = {
                                 order: {
                                     uuid: r.data.uuid,
@@ -373,6 +409,13 @@ export function kasirApp() {
                                 ).padStart(11, "0"),
                             };
                             this.modal = "pay";
+
+                            // Order sudah tersimpan di server, kosongkan keranjang
+                            this.cart = [];
+                            this.who = "";
+                            this.cartOpen = false;
+                            document.body.classList.remove("no-scroll");
+                            this.refreshSide();
                         }
                     } catch (e) {
                         /* toast sudah dari api() */
@@ -455,14 +498,19 @@ export function kasirApp() {
                 ? d >= 0
                     ? this.rp(d)
                     : "Uang kurang " + this.rp(-d)
-                : "–";
+                : "-";
         },
 
         // ===== bar =====
         async advanceBar(o) {
-            const r = await this.api(`/kasir/api/orders/${o.uuid}/bar`, "POST");
-            o.st = r.data.st;
+            const before = o.st;
+            o.st = before === "new" ? "proc" : "done";
             if (o.st === "done") o.t_done = Date.now();
+            try {
+                await this.api(`/kasir/api/orders/${o.uuid}/bar`, "POST");
+            } catch (e) {
+                o.st = before;
+            }
         },
 
         // ===== helpers utk UI =====

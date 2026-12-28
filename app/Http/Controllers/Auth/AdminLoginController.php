@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -28,23 +29,19 @@ class AdminLoginController extends Controller
             return back()->withErrors(['email' => "Terlalu banyak percobaan. Coba lagi dalam {$seconds} detik."]);
         }
 
-        if (! Auth::attempt($data, $request->boolean('remember'))) {
+        // Cek password saja, BELUM login. Login terjadi setelah kode 2FA benar.
+        $user = User::where('email', $data['email'])->where('is_active', true)->first();
+
+        if (! $user || ! Auth::validate($data) || ! $user->isManager()) {
             RateLimiter::hit($key, 60);
             return back()->withErrors(['email' => 'Email atau password salah.'])->onlyInput('email');
         }
 
         RateLimiter::clear($key);
         $request->session()->regenerate();
+        $request->session()->put('2fa', ['id' => $user->id, 'until' => time() + 300]);
 
-        // Hanya manager/owner yang boleh masuk panel admin
-        if (! Auth::user()->isManager()) {
-            Auth::logout();
-            return back()->withErrors(['email' => 'Akun ini tidak punya akses admin.']);
-        }
-
-        logActivity('Login admin', Auth::user()->email);
-
-        return redirect()->intended('/admin/dashboard');
+        return redirect('/admin/2fa');
     }
 
     public function logout(Request $request)

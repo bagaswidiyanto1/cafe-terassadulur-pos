@@ -33,7 +33,7 @@ class BarController extends Controller
                         ->whereBetween('done_at', [$businessStart, $businessEnd]);
                 });
             })
-            ->with(['items.modifiers', 'items']);
+            ->with('items.modifiers');
 
         // Ambil maksimal 30 tiket terbaru untuk done, sisanya tetap bisa dilihat di Admin
         $active = (clone $base)->whereIn('bar_status', ['new', 'proc'])->orderBy('created_at')->get();
@@ -48,11 +48,14 @@ class BarController extends Controller
             't_done' => $o->done_at?->timestamp * 1000,
             'who'    => $o->customer_name,
             'type'   => $o->type,
-            'items'  => $o->items->map(fn($i) => [
-                'n'    => $i->name,
+            'tax'    => $o->tax,
+            'total'  => $o->total,
+            'items' => $o->items->map(fn($i) => [
                 'q'    => $i->qty,
+                'n'    => $i->name,
+                'p'    => $i->price * $i->qty, // harga asli menu
                 'note' => $i->note,
-                'mods' => $i->modifiers->map(fn($m) => ['n' => $m->name])->values(),
+                'mods' => $i->modifiers->map(fn($m) => ['n' => $m->name, 'p' => $m->price * $i->qty])->values(),
             ])->values(),
         ]);
 

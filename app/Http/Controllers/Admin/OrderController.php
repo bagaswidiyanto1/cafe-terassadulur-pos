@@ -37,7 +37,7 @@ class OrderController extends Controller
                 $map = [
                     'paid' => ['Lunas', 'bg-ok-soft text-ok'],
                     'unpaid' => ['Belum Bayar', 'bg-warn-soft text-warn'],
-                    'void' => ['Void', 'bg-bad-soft text-bad'],
+                    'void' => ['Void / Refund', 'bg-bad-soft text-bad'],
                     'uncollectible' => ['Tidak Terbayar', 'bg-surface-2 text-text-2'],
                 ];
                 [$lbl, $cls] = $map[$o->payment_status] ?? ['-', 'bg-surface-2 text-text-2'];
@@ -140,5 +140,19 @@ class OrderController extends Controller
         );
 
         return response()->json(['ok' => true, 'data' => ['uuid' => $o->uuid, 'status' => $o->payment_status]]);
+    }
+
+    private function itemsForService(Request $request): array
+    {
+        return collect($request->items)->map(fn($i) => [
+            'name'      => $i['name'],
+            'price'     => $i['price'],
+            'qty'       => $i['qty'],
+            'note'      => $i['note'] ?? null,
+            'modifiers' => collect($i['mods'] ?? [])->map(fn($m) => [
+                'name'  => $m['n'],
+                'price' => $m['p'],
+            ])->all(),
+        ])->all();
     }
 }

@@ -96,9 +96,6 @@
         <label>Password</label>
         <input type="password" name="password" required autocomplete="current-password">
 
-        <label style="display:flex;align-items:center;gap:8px;font-weight:500">
-            <input type="checkbox" name="remember" style="width:20px;height:20px;min-height:0"> Ingat saya
-        </label>
 
         @error('email')
             <div class="err">{{ $message }}</div>

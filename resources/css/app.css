@@ -61,6 +61,10 @@ body {
 .n, .money { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 3px solid var(--fr); outline-offset: 2px; }
 
+button {
+  cursor: pointer;
+}
+
 /* ===== PRINT / PDF ===== */
 @media print {
   /* Sembunyikan sidebar, topbar mobile, tombol, dan filter */

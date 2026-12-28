@@ -35,6 +35,7 @@ class CatalogController extends Controller
                     'type'     => $g->type,
                     'req'      => $g->required,
                     'opts'     => $g->modifiers->map(fn($o) => [
+                        'id' => $o->id,
                         'n' => $o->name,
                         'p' => $o->price,
                     ])->values(),

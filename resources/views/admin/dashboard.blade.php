@@ -3,7 +3,48 @@
 @section('title', 'Dashboard')
 
 @section('content')
-    <div id="dashboard-app" data-period="{{ $period }}" data-from="{{ $from }}" data-to="{{ $to }}">
+    <style>
+        @keyframes dash-shimmer {
+            0% {
+                background-position: 200% 0
+            }
+
+            100% {
+                background-position: -200% 0
+            }
+        }
+
+        #dashboard-app.is-loading :is(#kpi-tx, #kpi-avg, #kpi-items, #kpi-unpaid, #top-items, #hourly-chart, #methods-chart, #categories-chart, #crews-list) {
+            color: transparent !important;
+            border-radius: 12px;
+            background: linear-gradient(90deg, var(--color-surface-2) 25%, var(--color-border) 50%, var(--color-surface-2) 75%);
+            background-size: 200% 100%;
+            animation: dash-shimmer 1.4s linear infinite;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        #dashboard-app.is-loading :is(#hero-omzet, #hero-chart) {
+            color: transparent !important;
+            border-radius: 12px;
+            background: linear-gradient(90deg, rgba(255, 255, 255, .06) 25%, rgba(255, 255, 255, .16) 50%, rgba(255, 255, 255, .06) 75%);
+            background-size: 200% 100%;
+            animation: dash-shimmer 1.4s linear infinite;
+            user-select: none;
+        }
+
+        #dashboard-app.is-loading :is(#hero-delta, #kpi-tx-delta, #kpi-avg-delta, #kpi-items-delta, #kpi-void) {
+            visibility: hidden;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #dashboard-app.is-loading * {
+                animation: none !important;
+            }
+        }
+    </style>
+    <div id="dashboard-app" class="is-loading" data-period="{{ $period }}" data-from="{{ $from }}"
+        data-to="{{ $to }}">
 
         {{-- ===== TOPBAR ===== --}}
         <div class="flex flex-wrap items-center gap-3 mb-4">
@@ -13,6 +54,14 @@
                 class="px-4 py-2 rounded-xl bg-primary-soft border border-border-strong text-primary font-bold">
                 ⟳ Muat ulang
             </button>
+        </div>
+
+        <div id="dash-error"
+            class="hidden mb-4 flex items-center gap-3 rounded-2xl border border-border-strong bg-surface p-4">
+            <span class="flex-1 text-bad font-semibold">Gagal memuat data dashboard.</span>
+            <button onclick="refreshDashboard()"
+                class="px-4 py-2 rounded-xl bg-primary-soft border border-border-strong text-primary font-bold">Coba
+                lagi</button>
         </div>
 
         {{-- ===== FILTER PERIODE ===== --}}
@@ -39,7 +88,9 @@
                 <div>
                     <div class="font-semibold text-[#CFC0B1]">Omzet · <span id="hero-period">{{ $periodText }}</span>
                     </div>
-                    <div class="text-[clamp(30px,4.5vw,46px)] font-extrabold leading-tight my-2 money" id="hero-omzet">
+
+
+                    <div class="text-[clamp(30px,4.5vw,40px)] font-extrabold leading-tight my-2 money" id="hero-omzet">
                         {{ rupiah($kpi['omzet']) }}
                     </div>
                     <div class="flex items-center gap-2">
@@ -49,7 +100,7 @@
                     </div>
                 </div>
                 <div id="hero-chart">
-                    @include('admin.partials.area-chart', ['points' => $series])
+                    <div style="height:230px"></div>
                 </div>
             </div>
         </section>
@@ -86,7 +137,7 @@
         </div>
 
         {{-- ===== GRID GRAFIK ===== --}}
-        <div class="grid gap-3 mb-4" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+        <div class="grid gap-3 mb-4" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))">
             {{-- Menu terlaris --}}
             <div class="bg-surface border border-border rounded-2xl p-4 shadow-sm">
                 <div class="flex items-center gap-2 flex-wrap mb-2">
@@ -112,25 +163,7 @@
                         class="metric-btn px-3 py-1 rounded-full border-2 border-border bg-surface text-text-2 font-semibold text-sm">Omzet</button>
                     <span class="text-sm text-text-2 flex-1 text-right" id="top-period-label">{{ $periodText }}</span>
                 </div>
-                <div id="top-items">
-                    @forelse($topItems as $i => $t)
-                        <div class="grid items-center gap-2 min-h-[52px]" style="grid-template-columns:32px 1fr auto">
-                            <b class="n {{ $i < 3 ? 'text-primary' : 'text-text-2' }}">{{ $i + 1 }}</b>
-                            <div>
-                                <b>{{ $t['name'] }}</b>
-                                <i class="block h-2.5 rounded-md mt-1"
-                                    style="width:{{ max(3, ($t['q'] / max(1, $topItems[0]['q'])) * 100) }}%;
-                        background:{{ $i === 0 ? 'var(--color-highlight)' : 'var(--color-primary)' }}"></i>
-                            </div>
-                            <div class="text-right">
-                                <b class="n">{{ $t['q'] }}×</b>
-                                <div class="text-xs text-text-2 money">{{ rupiah($t['v']) }}</div>
-                            </div>
-                        </div>
-                    @empty
-                        <div class="text-center text-text-3 py-10">Belum ada penjualan di periode ini.</div>
-                    @endforelse
-                </div>
+                <div id="top-items" style="min-height:260px"></div>
             </div>
 
             {{-- Jam ramai --}}
@@ -140,10 +173,7 @@
                     <span class="text-sm text-text-2">transaksi per jam</span>
                 </div>
                 <div id="hourly-chart">
-                    @include('admin.partials.bar-chart', [
-                        'values' => $hourly,
-                        'labels' => collect(range(0, 23))->map(fn($h) => $h . '.00')->all(),
-                    ])
+                    <div style="height:200px"></div>
                 </div>
             </div>
 
@@ -151,7 +181,7 @@
             <div class="bg-surface border border-border rounded-2xl p-4 shadow-sm">
                 <h3 class="text-lg font-bold mb-2">Metode bayar</h3>
                 <div id="methods-chart">
-                    @include('admin.partials.donut-chart', ['items' => $methods])
+                    <div style="height:150px"></div>
                 </div>
             </div>
 
@@ -159,7 +189,7 @@
             <div class="bg-surface border border-border rounded-2xl p-4 shadow-sm">
                 <h3 class="text-lg font-bold mb-2">Kategori terlaris</h3>
                 <div id="categories-chart">
-                    @include('admin.partials.donut-chart', ['items' => $categories])
+                    <div style="height:150px"></div>
                 </div>
             </div>
 
@@ -169,28 +199,7 @@
                     <h3 class="text-lg font-bold flex-1">Kinerja crew</h3>
                     <span class="text-sm text-text-2">omzet yang diterima</span>
                 </div>
-                <div id="crews-list">
-                    @php $maxCrew = max(1, collect($crews)->max('v') ?? 1); @endphp
-                    @forelse($crews as $c)
-                        <div class="grid items-center gap-2 min-h-[52px]" style="grid-template-columns:32px 1fr auto">
-                            <span class="w-8 h-8 rounded-full text-white grid place-items-center font-extrabold text-xs"
-                                style="background: {{ $c['color'] }}">
-                                {{ collect(explode(' ', $c['name']))->map(fn($x) => $x[0])->take(2)->implode('') }}
-                            </span>
-                            <div>
-                                <b>{{ $c['name'] }}</b>
-                                <i class="block h-2.5 rounded-md mt-1 bg-primary"
-                                    style="width:{{ max(3, ($c['v'] / $maxCrew) * 100) }}%"></i>
-                            </div>
-                            <div class="text-right">
-                                <b class="money">{{ rupiah($c['v']) }}</b>
-                                <div class="text-xs text-text-2">{{ $c['n'] }} transaksi</div>
-                            </div>
-                        </div>
-                    @empty
-                        <div class="text-center text-text-3 py-10">Belum ada data.</div>
-                    @endforelse
-                </div>
+                <div id="crews-list" style="min-height:200px"></div>
             </div>
         </div>
     </div>
@@ -240,17 +249,17 @@
                     const y = 12 + (h - 42) - f * (h - 42);
                     s += `<line x1="46" x2="${w - 10}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.14)"/>`;
                     s +=
-                    `<text x="40" y="${y + 4}" text-anchor="end" font-size="13" fill="#CFC0B1">${short(max * f)}</text>`;
+                        `<text x="40" y="${y + 4}" text-anchor="end" font-size="13" fill="#CFC0B1">${short(max * f)}</text>`;
                 });
                 s += `<path d="${area}" fill="#F8C862" opacity=".22"/>`;
                 s +=
-                `<polyline points="${poly}" fill="none" stroke="#F8C862" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+                    `<polyline points="${poly}" fill="none" stroke="#F8C862" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
                 points.forEach((p, i) => {
                     s +=
-                    `<circle cx="${coords[i][0]}" cy="${coords[i][1]}" r="5" fill="#F8C862"><title>${p.label}: ${fmt(p.value)} · ${p.count} transaksi</title></circle>`;
+                        `<circle cx="${coords[i][0]}" cy="${coords[i][1]}" r="5" fill="#F8C862"><title>${p.label}: ${fmt(p.value)} · ${p.count} transaksi</title></circle>`;
                     if (i % Math.max(1, Math.ceil(points.length / 7)) === 0) {
                         s +=
-                        `<text x="${coords[i][0]}" y="${h - 8}" text-anchor="middle" font-size="13" fill="#CFC0B1">${p.label}</text>`;
+                            `<text x="${coords[i][0]}" y="${h - 8}" text-anchor="middle" font-size="13" fill="#CFC0B1">${p.label}</text>`;
                     }
                 });
                 return s + '</svg>';
@@ -266,12 +275,12 @@
                 values.forEach((v, i) => {
                     const bh = v / max * (h - 34);
                     s +=
-                    `<rect x="${34 + i * bw + 2}" y="${h - 26 - bh}" width="${Math.max(2, bw - 4)}" height="${Math.max(2, bh)}" rx="4" fill="${v === max && v > 0 ? 'var(--color-highlight)' : 'var(--color-primary)'}" opacity="${v ? 1 : .25}"><title>${labels[i]}: ${v} transaksi</title></rect>`;
+                        `<rect x="${34 + i * bw + 2}" y="${h - 26 - bh}" width="${Math.max(2, bw - 4)}" height="${Math.max(2, bh)}" rx="4" fill="${v === max && v > 0 ? 'var(--color-highlight)' : 'var(--color-primary)'}" opacity="${v ? 1 : .25}"><title>${labels[i]}: ${v} transaksi</title></rect>`;
                     if (i % 3 === 0) s +=
                         `<text x="${34 + i * bw + bw / 2}" y="${h - 8}" text-anchor="middle" font-size="13" fill="var(--color-text-2)">${labels[i]}</text>`;
                 });
                 s +=
-                `<text x="30" y="14" text-anchor="end" font-size="13" fill="var(--color-text-2)">${max}</text></svg>`;
+                    `<text x="30" y="14" text-anchor="end" font-size="13" fill="var(--color-text-2)">${max}</text></svg>`;
                 return s;
             }
 
@@ -284,14 +293,14 @@
                 items.forEach(x => {
                     const len = x.value / total * C;
                     s +=
-                    `<circle cx="60" cy="60" r="42" fill="none" stroke="${x.color}" stroke-width="18" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}"><title>${x.label}: ${fmt(x.value)}</title></circle>`;
+                        `<circle cx="60" cy="60" r="42" fill="none" stroke="${x.color}" stroke-width="18" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}"><title>${x.label}: ${fmt(x.value)}</title></circle>`;
                     off += len;
                 });
                 s += `</svg><div class="flex-1 min-w-0">`;
                 if (!items.length) s += '<div class="text-sm text-text-2">Belum ada data.</div>';
                 items.forEach(x => {
                     s +=
-                    `<div class="flex items-center gap-2 min-h-[34px]"><i class="w-3 h-3 rounded-sm shrink-0" style="background:${x.color}"></i><div class="flex-1 min-w-0"><div class="truncate">${x.label}</div><div class="text-xs text-text-2 money">${fmt(x.value)}</div></div><b class="n">${Math.round(x.value / total * 100)}%</b></div>`;
+                        `<div class="flex items-center gap-2 min-h-[34px]"><i class="w-3 h-3 rounded-sm shrink-0" style="background:${x.color}"></i><div class="flex-1 min-w-0"><div class="truncate">${x.label}</div><div class="text-xs text-text-2 money">${fmt(x.value)}</div></div><b class="n">${Math.round(x.value / total * 100)}%</b></div>`;
                 });
                 return s + '</div></div>';
             }
@@ -339,45 +348,101 @@
       </div>`).join('');
             }
 
-            async function loadData() {
+            let reqId = 0;
+            let topReqId = 0;
+
+            function setTopLabel() {
+                document.getElementById('top-period-label').textContent = topPeriod !== 'f' ?
+                    document.getElementById('top-period').selectedOptions[0].textContent :
+                    document.getElementById('period-text').textContent;
+            }
+
+            function showError(show) {
+                document.getElementById('dash-error').classList.toggle('hidden', !show);
+            }
+
+            async function loadData(fresh) {
+                const myId = ++reqId;
+                root.classList.add('is-loading');
+                showError(false);
+                try {
+                    const params = new URLSearchParams({
+                        period,
+                        from: from || '',
+                        to: to || ''
+                    });
+                    if (fresh === true) params.set('fresh', '1');
+                    const res = await fetch('{{ route('admin.dashboard.data') }}?' + params.toString(), {
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json'
+                        },
+                    });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const d = (await res.json()).data;
+                    if (myId !== reqId) return; // ada permintaan yang lebih baru
+
+                    document.getElementById('period-text').textContent = d.periodText;
+                    document.getElementById('hero-period').textContent = d.periodText;
+
+                    document.getElementById('hero-omzet').textContent = fmt(d.kpi.omzet);
+                    document.getElementById('hero-delta').outerHTML =
+                        `<span id="hero-delta">${deltaPill(d.kpi.delta_omzet)}</span>`;
+                    document.getElementById('hero-chart').innerHTML = drawArea(d.series);
+
+                    document.getElementById('kpi-tx').textContent = d.kpi.transactions;
+                    document.getElementById('kpi-tx-delta').innerHTML = deltaPill(d.kpi.delta_tx);
+                    document.getElementById('kpi-avg').textContent = fmt(d.kpi.avg_per_tx);
+                    document.getElementById('kpi-avg-delta').innerHTML = deltaPill(d.kpi.delta_avg);
+                    document.getElementById('kpi-items').textContent = d.kpi.items_sold;
+                    document.getElementById('kpi-items-delta').innerHTML = deltaPill(d.kpi.delta_items);
+                    document.getElementById('kpi-unpaid').textContent = `${d.kpi.unpaid} · ${fmt(d.unpaidTotal)}`;
+                    document.getElementById('kpi-void').textContent = d.kpi.void;
+
+                    document.getElementById('hourly-chart').innerHTML = drawBars(d.hourly, Array.from({
+                        length: 24
+                    }, (_, h) => h + '.00'));
+                    document.getElementById('methods-chart').innerHTML = drawDonut(d.methods);
+                    document.getElementById('categories-chart').innerHTML = drawDonut(d.categories);
+                    renderCrews(d.crews);
+
+                    // Menu terlaris: ikuti pilihan Top 5/10, metrik, dan periode sendiri
+                    if (topPeriod !== 'f' || topLimit !== 5 || topMetric !== 'q') {
+                        await loadTop();
+                    } else {
+                        topReqId++; // batalkan permintaan top yang masih berjalan
+                        renderTopItems(d.topItems);
+                        setTopLabel();
+                    }
+                } catch (e) {
+                    if (myId === reqId) showError(true);
+                } finally {
+                    if (myId === reqId) root.classList.remove('is-loading');
+                }
+            }
+
+            // Hanya Menu terlaris (satu query ringan)
+            async function loadTop() {
+                const myId = ++topReqId;
+                const own = topPeriod !== 'f';
                 const params = new URLSearchParams({
-                    period,
-                    from: from || '',
-                    to: to || ''
+                    period: own ? topPeriod : period,
+                    from: own ? '' : (from || ''),
+                    to: own ? '' : (to || ''),
+                    limit: topLimit,
+                    metric: topMetric,
                 });
-                const res = await fetch('{{ route('admin.dashboard.data') }}?' + params.toString(), {
+                const res = await fetch('{{ route('admin.dashboard.top') }}?' + params.toString(), {
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'application/json'
                     },
                 });
-                const json = await res.json();
-                const d = json.data;
-
-                document.getElementById('period-text').textContent = d.periodText;
-                document.getElementById('hero-period').textContent = d.periodText;
-
-                document.getElementById('hero-omzet').textContent = fmt(d.kpi.omzet);
-                document.getElementById('hero-delta').outerHTML =
-                    `<span id="hero-delta">${deltaPill(d.kpi.delta_omzet)}</span>`;
-                document.getElementById('hero-chart').innerHTML = drawArea(d.series);
-
-                document.getElementById('kpi-tx').textContent = d.kpi.transactions;
-                document.getElementById('kpi-tx-delta').innerHTML = deltaPill(d.kpi.delta_tx);
-                document.getElementById('kpi-avg').textContent = fmt(d.kpi.avg_per_tx);
-                document.getElementById('kpi-avg-delta').innerHTML = deltaPill(d.kpi.delta_avg);
-                document.getElementById('kpi-items').textContent = d.kpi.items_sold;
-                document.getElementById('kpi-items-delta').innerHTML = deltaPill(d.kpi.delta_items);
-                document.getElementById('kpi-unpaid').textContent = `${d.kpi.unpaid} · ${fmt(d.unpaidTotal)}`;
-                document.getElementById('kpi-void').textContent = d.kpi.void;
-
-                document.getElementById('hourly-chart').innerHTML = drawBars(d.hourly, Array.from({
-                    length: 24
-                }, (_, h) => h + '.00'));
-                document.getElementById('methods-chart').innerHTML = drawDonut(d.methods);
-                document.getElementById('categories-chart').innerHTML = drawDonut(d.categories);
-                renderCrews(d.crews);
-                renderTopItems(d.topItems);
+                if (!res.ok) return;
+                const rows = (await res.json()).data;
+                if (myId !== topReqId) return; // ada pilihan yang lebih baru
+                renderTopItems(rows);
+                setTopLabel();
             }
 
             // Filter periode
@@ -419,18 +484,21 @@
                         b.classList.toggle('bg-surface', !on);
                         b.classList.toggle('text-text-2', !on);
                     });
-                    // muat ulang topItems saja
-                    loadData();
+                    loadTop();
                 });
             });
             document.getElementById('top-period').addEventListener('change', e => {
                 topPeriod = e.target.value;
-                loadData();
+                loadTop();
             });
             document.getElementById('top-limit').addEventListener('change', e => {
                 topLimit = +e.target.value;
-                loadData();
+                loadTop();
             });
+
+            // Tombol "Muat ulang" (melewati cache) dan muat data pertama kali
+            window.refreshDashboard = () => loadData(true);
+            loadData();
         })();
     </script>
 @endpush

@@ -1,3 +1,4 @@
+
 [x-cloak] { display: none !important; }
 
 :root,
@@ -34,6 +35,8 @@ body {
   font: 400 16px/1.5 "Plus Jakarta Sans", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+
+
 button, input { font: inherit; color: inherit; }
 .n, .money { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 3px solid var(--fr); outline-offset: 2px; }
@@ -58,10 +61,13 @@ header b { font-size: 20px; font-weight: 800; margin-right: auto; }
   border-radius: 12px;
   border: 1px solid transparent;
   font-weight: 700;
-  font-size: 17px;
+  font-size: 15px;
   cursor: pointer;
   padding: 0 12px;
   transition: transform .08s;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   
 }
 .tab { background: transparent; color: #E8DFD6; }
@@ -81,6 +87,7 @@ header b { font-size: 20px; font-weight: 800; margin-right: auto; }
   color: #fff; 
   display: flex;
   justify-content: center;
+  align-items: center;
 }
 .d { background: #C73A2B; color: #fff; }
 .b:disabled {
@@ -199,7 +206,7 @@ header b { font-size: 20px; font-weight: 800; margin-right: auto; }
 /* ===== MODAL & KEYPAD ===== */
 .sc {
   position: fixed; inset: 0; background: var(--sc);
-  display: grid; place-items: center; z-index: 20; padding: 12px;
+  display: grid; place-items: center; z-index: 100; padding: 12px;
 }
 .md {
   background: var(--cd); border-radius: 24px; box-shadow: var(--s3);
@@ -298,6 +305,21 @@ header b { font-size: 20px; font-weight: 800; margin-right: auto; }
   font-weight: 600;
   color: var(--ts);
 }
+
+/* ===== TOPPING & CATATAN (Bar + Belum Bayar) ===== */
+.k-list { display: grid; gap: 6px; margin-top: 8px; }
+.k-name { font-weight: 700; line-height: 1.3; }
+.k-mods { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 0 1.6em; }
+.k-mod { font-size: 12px; font-weight: 500; line-height: 1.4; padding: 1px 7px; border-radius: 6px; border: 1px solid rgba(160, 130, 105, .45); opacity: .85; }
+.k-note { font-size: 12px; font-weight: 400; font-style: italic; margin: 3px 0 0 1.6em; opacity: .75; }
+
+.k-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.k-price { white-space: nowrap; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.k-sub { margin-top: 8px; font-size: 14px; }
+.k-total { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(160, 130, 105, .45); font-size: 18px; font-weight: 800; }
+
+.k-addon { margin: 4px 0 0 1.6em; }
+.k-addon .k-price { font-size: 12px; font-weight: 500; opacity: .7; }
 
 /* ===== BELUM BAYAR ===== */
 .wrap {
